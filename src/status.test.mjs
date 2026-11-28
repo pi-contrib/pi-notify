@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TmuxClient } from "./tmux/client.ts";
-import { TabStatus, frames, idleFrame, waitingFrame } from "./tmux/status.ts";
+import { frames, idleFrame, TabStatus, waitingFrame } from "./tmux/status.ts";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const createStatus = (run) => new TabStatus(new TmuxClient(run, "%2"));
