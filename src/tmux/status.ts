@@ -1,7 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { TmuxClient } from "./client.ts";
 
-const frames = ["⣷", "⣯", "⣟", "⡿", "⢿", "⣻", "⣽", "⣾"];
+// Braille dots 2-3-5-6 live in the two middle rows only, so the indicator reads
+// as a small square centered in the cell. Each frame lights one side of it.
+export const frames = ["⠒", "⠰", "⠤", "⠆"];
+// Shown while an extension UI prompt blocks Pi, so it reads as a question.
+export const waitingFrame = "?";
+// The same square, fully lit: a finished run stays visible without shouting,
+// and blank would be ambiguous with "never started" or "crashed".
+export const idleFrame = "⠶";
+// Four frames need a slower step than eight to read as rotation, not flicker.
+const frameIntervalMs = 160;
 
 export class TabStatus {
   private readonly token = randomUUID();
@@ -70,16 +79,16 @@ export class TabStatus {
     this.stopTimer();
     this.generation++;
     if (this.waiting) {
-      this.queue("❯", this.generation);
+      this.queue(waitingFrame, this.generation);
     } else if (this.working) {
       this.queue(frames[this.frame++ % frames.length], this.generation);
       this.timer = setInterval(() => {
         // Drop ticks while a tmux command is outstanding rather than queueing stale frames.
         if (!this.working || this.waiting || this.busy) return;
         this.queue(frames[this.frame++ % frames.length], this.generation);
-      }, 100);
+      }, frameIntervalMs);
     } else {
-      this.queue("⣿", this.generation);
+      this.queue(idleFrame, this.generation);
     }
   }
 

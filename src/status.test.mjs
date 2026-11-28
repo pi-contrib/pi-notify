@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TmuxClient } from "./tmux/client.ts";
-import { TabStatus } from "./tmux/status.ts";
+import { TabStatus, frames, idleFrame, waitingFrame } from "./tmux/status.ts";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const createStatus = (run) => new TabStatus(new TmuxClient(run, "%2"));
@@ -73,15 +73,22 @@ test("start, intermediate end, settle, and shutdown only touch owned options", a
   const status = createStatus(tmux.run);
   await status.startSession();
   await sleep(5);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣿");
+  assert.equal(tmux.options.get("@pi_notify_status"), idleFrame);
   status.start();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣷");
-  await sleep(120);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣯");
+  assert.equal(tmux.options.get("@pi_notify_status"), frames[0]);
+  await sleep(200);
+  assert.equal(tmux.options.get("@pi_notify_status"), frames[1]);
   status.settled(); // also used for aborted runs
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣿");
+  assert.equal(tmux.options.get("@pi_notify_status"), idleFrame);
+  // Idle keeps ownership so a superseded instance still cannot write.
+  assert.ok(tmux.options.has("@pi_notify_owner"));
+  status.start();
+  await sleep(10);
+  assert.equal(tmux.options.get("@pi_notify_status"), frames[0]);
+  status.settled();
+  await sleep(10);
   await status.shutdown();
   assert.equal(tmux.options.size, 0);
   assert.equal(
@@ -114,15 +121,15 @@ test("prompt pauses the spinner and resumes it when closed", async () => {
   await status.startSession();
   status.start();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣷");
+  assert.equal(tmux.options.get("@pi_notify_status"), frames[0]);
   status.waitingStarted();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   await sleep(150);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   status.waitingEnded();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣯");
+  assert.equal(tmux.options.get("@pi_notify_status"), frames[1]);
   await status.shutdown();
   assert.equal(tmux.options.size, 0);
 });
@@ -133,16 +140,16 @@ test("idle prompts and agent transitions keep waiting until the prompt ends", as
   await status.startSession();
   status.waitingStarted();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   status.start();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   status.settled();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   status.waitingEnded();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣿");
+  assert.equal(tmux.options.get("@pi_notify_status"), idleFrame);
   status.waitingStarted();
   await status.shutdown();
   status.waitingEnded();
@@ -164,10 +171,10 @@ test("prompt during session initialization is not overwritten by idle status", a
   resolveDiscovery();
   await initializing;
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   status.waitingEnded();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣿");
+  assert.equal(tmux.options.get("@pi_notify_status"), idleFrame);
   await status.shutdown();
 });
 
@@ -181,10 +188,10 @@ test("late spinner cannot overwrite a prompt or shutdown status", async () => {
   status.waitingStarted();
   tmux.unblock();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "❯");
+  assert.equal(tmux.options.get("@pi_notify_status"), waitingFrame);
   status.waitingEnded();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣯");
+  assert.equal(tmux.options.get("@pi_notify_status"), frames[1]);
   await status.shutdown();
   assert.equal(tmux.options.size, 0);
 });
@@ -200,7 +207,7 @@ test("late spinner cannot overwrite settled or shutdown status", async () => {
   status.settled();
   tmux.unblock();
   await sleep(10);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣿");
+  assert.equal(tmux.options.get("@pi_notify_status"), idleFrame);
   status.start();
   await status.shutdown();
   assert.equal(tmux.options.size, 0);
@@ -217,7 +224,7 @@ test("old instance cannot clear newer instance's status", async () => {
   old.start();
   await old.shutdown();
   assert.equal(tmux.options.get("@pi_notify_owner"), owner);
-  assert.equal(tmux.options.get("@pi_notify_status"), "⣿");
+  assert.equal(tmux.options.get("@pi_notify_status"), idleFrame);
   await newer.shutdown();
   assert.equal(tmux.options.size, 0);
 });
