@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/pi-contrib/pi-notify/compare/v0.4.1...v0.4.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* center tab indicator glyphs in the middle braille rows ([1f34a68](https://github.com/pi-contrib/pi-notify/commit/1f34a68fffc188ee81d1207fa8f151bfd7c9ee0d))
+
 ## [0.4.1](https://github.com/pi-contrib/pi-notify/compare/v0.4.0...v0.4.1) (2026-11-27)
 
 
