@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/pi-contrib/pi-notify/compare/v0.4.2...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* add optional tmux bell notifications ([067d93b](https://github.com/pi-contrib/pi-notify/commit/067d93b29a3f5e66b3125d8e99e0a9a0adf66610))
+
 ## [0.4.2](https://github.com/pi-contrib/pi-notify/compare/v0.4.1...v0.4.2) (2026-11-28)
 
 
