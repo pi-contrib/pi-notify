@@ -12,6 +12,11 @@ export const idleFrame = "⠶";
 // Four frames need a slower step than eight to read as rotation, not flicker.
 const frameIntervalMs = 160;
 
+export interface BellSettings {
+  completion?: boolean;
+  input?: boolean;
+}
+
 export class TabStatus {
   private readonly token = randomUUID();
   private claimed = false;
@@ -26,8 +31,11 @@ export class TabStatus {
   private generation = 0;
   private readonly tmux: TmuxClient;
 
-  constructor(tmux: TmuxClient) {
+  private readonly settings: BellSettings;
+
+  constructor(tmux: TmuxClient, settings: BellSettings = {}) {
     this.tmux = tmux;
+    this.settings = settings;
   }
 
   startSession(): Promise<void> {
@@ -58,14 +66,17 @@ export class TabStatus {
 
   settled(): void {
     if (this.closed || this.failed) return;
+    const wasWorking = this.working;
     this.working = false;
     this.render();
+    if (wasWorking) void this.ringBell("completion");
   }
 
   waitingStarted(): void {
     if (this.closed || this.failed || this.waiting) return;
     this.waiting = true;
     this.render();
+    void this.ringBell("input");
   }
 
   waitingEnded(): void {
@@ -90,6 +101,25 @@ export class TabStatus {
     } else {
       this.queue(idleFrame, this.generation);
     }
+  }
+
+  private async ringBell(kind: "completion" | "input"): Promise<void> {
+    const settings = this.getBellSettings();
+    if (!settings[kind]) return;
+    try {
+      if (this.closed || this.failed || (await this.tmux.isWindowSelected()))
+        return;
+      await this.tmux.ringBell();
+    } catch {
+      // Bell delivery is advisory and must never affect Pi.
+    }
+  }
+
+  private getBellSettings(): { completion: boolean; input: boolean } {
+    return {
+      completion: this.settings.completion === true,
+      input: this.settings.input === true,
+    };
   }
 
   private stopTimer(): void {

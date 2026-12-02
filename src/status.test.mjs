@@ -115,6 +115,49 @@ test("start, intermediate end, settle, and shutdown only touch owned options", a
   );
 });
 
+test("optional bells ring once for completion and input transitions", async () => {
+  const tmux = fakeTmux();
+  const status = new TabStatus(
+    new TmuxClient(async (args) => {
+      if (args[0] === "list-clients" && args[2] === "#{window_id}")
+        return "@other\n";
+      return tmux.run(args);
+    }, "%2"),
+    { completion: true, input: true },
+  );
+  await status.startSession();
+  status.start();
+  await sleep(10);
+  status.settled();
+  status.settled();
+  status.waitingStarted();
+  status.waitingStarted();
+  await sleep(20);
+  const bells = tmux.calls.filter((args) => args[0] === "run-shell");
+  assert.equal(bells.length, 2);
+  await status.shutdown();
+});
+
+test("bells are suppressed while the Pi window is selected", async () => {
+  const tmux = fakeTmux();
+  const status = new TabStatus(
+    new TmuxClient(async (args) => {
+      if (args[0] === "list-clients" && args[2] === "#{window_id}")
+        return "@9\n";
+      return tmux.run(args);
+    }, "%2"),
+    { completion: true, input: true },
+  );
+  await status.startSession();
+  status.start();
+  await sleep(10);
+  status.settled();
+  status.waitingStarted();
+  await sleep(20);
+  assert.equal(tmux.calls.filter((args) => args[0] === "run-shell").length, 0);
+  await status.shutdown();
+});
+
 test("prompt pauses the spinner and resumes it when closed", async () => {
   const tmux = fakeTmux();
   const status = createStatus(tmux.run);

@@ -1,6 +1,12 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { TmuxClient } from "./tmux/client.ts";
-import { TabStatus } from "./tmux/status.ts";
+import { type BellSettings, TabStatus } from "./tmux/status.ts";
+
+type PiNotifySettings = {
+  notify?: {
+    bell?: BellSettings;
+  };
+};
 
 export default function (pi: ExtensionAPI): void {
   let status: TabStatus | undefined;
@@ -8,7 +14,8 @@ export default function (pi: ExtensionAPI): void {
   pi.on("session_start", async () => {
     const tmux = TmuxClient.fromEnv();
     if (!tmux) return;
-    status = new TabStatus(tmux);
+    const settings = pi.getSettings() as PiNotifySettings;
+    status = new TabStatus(tmux, settings.notify?.bell);
     await status.startSession();
   });
 

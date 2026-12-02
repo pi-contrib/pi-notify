@@ -88,6 +88,26 @@ export class TmuxClient {
     await this.ifOwner(token, `set-option -w -u -t ${window} @pi_notify_owner`);
   }
 
+  async isWindowSelected(): Promise<boolean> {
+    const windows = (await this.run(["list-clients", "-F", "#{window_id}"]))
+      .trim()
+      .split("\n")
+      .filter(Boolean);
+    return windows.includes(this.windowId());
+  }
+
+  async ringBell(): Promise<void> {
+    // Writing BEL to the pane's tty makes tmux record a native window bell.
+    // Targeting the pane avoids sending a control character to Pi's input.
+    await this.run([
+      "run-shell",
+      "-b",
+      "-t",
+      this.pane,
+      "printf '\\a' > #{pane_tty}",
+    ]);
+  }
+
   async refreshStatus(): Promise<void> {
     // A subprocess has no "current client"; explicitly target attached clients.
     // Detached sessions need no redraw, and redraw failure must not stop status updates.
