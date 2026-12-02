@@ -46,6 +46,21 @@ The example replaces both formats. If you've customized them, append `#{?#{@pi_n
 
 Tmux integration is active whenever this extension is loaded inside tmux. To turn it off, use Pi's built-in `pi config` command to disable the Pi Notify extension, then restart Pi or run `/reload`. Re-enable it the same way. On reload or exit, Pi Notify clears its tab status; the conditional placeholder stays in your tmux format but displays nothing and adds no space. Outside tmux, Pi runs normally without updating tabs.
 
+Optional native tmux bells are disabled by default. Enable either event in Pi's settings:
+
+```json
+{
+  "notify": {
+    "bell": {
+      "completion": true,
+      "input": true
+    }
+  }
+}
+```
+
+`completion` bells when a run settles or is aborted; `input` bells when Pi begins waiting for input. Each event rings once per transition, only while its window is not selected. Pi Notify does not modify tmux formats. To monitor these bells, enable tmux bell monitoring in your tmux configuration, for example `set -g monitor-bell on`, and configure `window-status-bell-format` if you want custom bell styling.
+
 If you previously created `${XDG_CONFIG_HOME:-~/.config}/pi-notify/config.json`, you can delete it; Pi Notify no longer reads it.
 
 ## Development
